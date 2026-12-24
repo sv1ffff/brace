@@ -77,7 +77,7 @@ export async function cachedRead<T>(site: string, key: string, run: () => Promis
         await store.put(
           cacheUrl,
           new Response(JSON.stringify(value), {
-            headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' }
+            headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' }
           })
         )
       } catch {
