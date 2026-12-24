@@ -1,4 +1,4 @@
-import { db, ensureSchema } from '../../api/db'
+import { cachedRead, db, ensureSchema } from '../../api/db'
 import { CopyButton } from '../../../src/CopyButton'
 import { dict } from '../../../src/i18n'
 import { check, format, sizeOf } from '../../../src/json'
@@ -41,12 +41,14 @@ export default async function SharedDocument({
     )
   }
 
-  const database = db()
-  await ensureSchema(database)
-  const row = await database
-    .prepare('SELECT title, json, bytes, created_at FROM documents WHERE share_code = ?')
-    .bind(code)
-    .first<{ title: string; json: string; bytes: number; created_at: number }>()
+  const row = await cachedRead('brace.saiff.cyou', `d:${code}`, async () => {
+    const database = db()
+    await ensureSchema(database)
+    return database
+      .prepare('SELECT title, json, bytes, created_at FROM documents WHERE share_code = ?')
+      .bind(code)
+      .first<{ title: string; json: string; bytes: number; created_at: number }>()
+  })
 
   if (!row) {
     return shell(

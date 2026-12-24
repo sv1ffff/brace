@@ -50,3 +50,42 @@ export async function ensureSchema(database: D1Database) {
   await database.prepare(`CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner, created_at DESC)`).run()
   await database.prepare(`CREATE INDEX IF NOT EXISTS idx_comparisons_owner ON comparisons(owner, created_at DESC)`).run()
 }
+
+type CacheStore = {
+  match: (request: string) => Promise<Response | undefined>
+  put: (request: string, response: Response) => Promise<void>
+}
+
+// Reads through the edge cache first. The free D1 tier caps row reads per day,
+// so a repeated share link must not query the database again. Any failure
+// returns null and the caller falls back to a friendly page instead of a 500.
+export async function cachedRead<T>(site: string, key: string, run: () => Promise<T>): Promise<T | null> {
+  const store = (globalThis as { caches?: { default?: CacheStore } }).caches?.default
+  const cacheUrl = `https://${site}/__cache/${encodeURIComponent(key)}`
+  if (store) {
+    try {
+      const hit = await store.match(cacheUrl)
+      if (hit) return (await hit.json()) as T
+    } catch {
+      /* cache miss or unreadable entry */
+    }
+  }
+  try {
+    const value = await run()
+    if (store) {
+      try {
+        await store.put(
+          cacheUrl,
+          new Response(JSON.stringify(value), {
+            headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' }
+          })
+        )
+      } catch {
+        /* storing is best effort */
+      }
+    }
+    return value
+  } catch {
+    return null
+  }
+}

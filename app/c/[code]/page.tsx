@@ -1,4 +1,4 @@
-import { db, ensureSchema } from '../../api/db'
+import { cachedRead, db, ensureSchema } from '../../api/db'
 import { dict } from '../../../src/i18n'
 import { check, compare, type Change } from '../../../src/json'
 import type { Lang } from '../../../src/types'
@@ -40,18 +40,20 @@ export default async function SharedComparison({
     )
   }
 
-  const database = db()
-  await ensureSchema(database)
-  const row = await database
-    .prepare(
-      `SELECT c.title, c.change_count, c.created_at, a.json AS left_json, b.json AS right_json
-         FROM comparisons c
-         JOIN documents a ON a.id = c.left_id
-         JOIN documents b ON b.id = c.right_id
-        WHERE c.share_code = ?`
-    )
-    .bind(code)
-    .first<{ title: string; change_count: number; created_at: number; left_json: string; right_json: string }>()
+  const row = await cachedRead('brace.saiff.cyou', `c:${code}`, async () => {
+    const database = db()
+    await ensureSchema(database)
+    return database
+      .prepare(
+        `SELECT c.title, c.change_count, c.created_at, a.json AS left_json, b.json AS right_json
+           FROM comparisons c
+           JOIN documents a ON a.id = c.left_id
+           JOIN documents b ON b.id = c.right_id
+          WHERE c.share_code = ?`
+      )
+      .bind(code)
+      .first<{ title: string; change_count: number; created_at: number; left_json: string; right_json: string }>()
+  })
 
   if (!row) {
     return shell(
