@@ -1,0 +1,8 @@
+name = "brace"
+compatibility_date = "2026-12-24"
+pages_build_output_dir = ".vercel/output/static"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "brace"
+database_id = "7d2dcd17-108d-45d1-9e7a-d4b27a51279e"

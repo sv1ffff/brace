@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Brace">
+  <rect width="512" height="512" rx="104" fill="#F1F0EC"/>
+  <g fill="none" stroke="#1F3BE0" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M196 128c-34 0-44 22-44 56v34c0 26-12 34-32 38 20 4 32 12 32 38v34c0 34 10 56 44 56"/>
+    <path d="M316 128c34 0 44 22 44 56v34c0 26 12 34 32 38-20 4-32 12-32 38v34c0 34-10 56-44 56"/>
+  </g>
+  <circle cx="256" cy="256" r="14" fill="#C0392B"/>
+</svg>
