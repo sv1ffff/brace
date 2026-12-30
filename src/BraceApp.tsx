@@ -487,6 +487,40 @@ export default function BraceApp() {
         <span className="code" dir="ltr">
           MIT · Saif Fikry
         </span>
+      
+        <div
+          dir="ltr"
+          className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9.5px] uppercase tracking-[0.16em] text-[var(--muted)]"
+        >
+          <a href="https://saiff.cyou" target="_blank" rel="noopener noreferrer" className="hover:opacity-80">
+            Developed by Saif Fikry
+          </a>
+          <span aria-hidden="true">·</span>
+          <a
+            href="https://instagram.com/ostrevon"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Powered by Ostrevon"
+            className="inline-flex items-center gap-1.5 hover:opacity-80"
+          >
+            <span>Powered by</span>
+            <span
+              aria-hidden="true"
+              className="inline-block h-[11px] w-[70px]"
+              style={{
+                backgroundColor: 'currentColor',
+                WebkitMaskImage: 'url(/ostrevon-wordmark.svg)',
+                maskImage: 'url(/ostrevon-wordmark.svg)',
+                WebkitMaskRepeat: 'no-repeat',
+                maskRepeat: 'no-repeat',
+                WebkitMaskPosition: 'center',
+                maskPosition: 'center',
+                WebkitMaskSize: 'contain',
+                maskSize: 'contain'
+              }}
+            />
+          </a>
+        </div>
       </footer>
     </div>
   )
