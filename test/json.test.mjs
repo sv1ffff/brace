@@ -18,10 +18,34 @@ test("blank input is called out as empty", () => {
   assert.deepEqual(issue("   \n\t "), { message: "Empty input", line: 1, column: 1, position: 0 });
 });
 
+test("an error on a later line reports that line and column", () => {
+  const found = issue('{\n  "a": 1,\n  "b": ,\n}');
+  assert.equal(found.line, 3);
+  assert.ok(found.column > 1);
+});
+
+test("a trailing comma reports where the comma is, not the start of the file", () => {
+  const found = issue('[1, 2,]');
+  assert.equal(found.line, 1);
+  assert.equal(found.column, 7);
+  assert.equal(found.position, 6);
+});
+
 test("an unquoted key reports its own position", () => {
   const found = issue('{"a": 1, b: 2}');
   assert.equal(found.line, 1);
   assert.equal(found.column, 10);
+});
+
+test("a document that ends early reports the end, not the start", () => {
+  const found = issue('{"a": ');
+  assert.equal(found.position, 6);
+  assert.equal(found.column, 7);
+});
+
+test("a bad literal reports where the literal starts", () => {
+  const found = issue('{"a": undefined}');
+  assert.equal(found.position, 6);
 });
 
 test("an unterminated string reports the end of the input", () => {

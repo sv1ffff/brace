@@ -14,6 +14,142 @@ function lineColumn(text: string, position: number) {
   return { line: lines.length, column: lines[lines.length - 1].length + 1 }
 }
 
+/**
+ * Where the first structural problem is.
+ *
+ * V8 reports a position for most syntax errors but not all of them: a trailing
+ * comma or an unquoted word gives "Unexpected token ']', ... is not valid
+ * JSON" with no position at all, and the caller was falling back to 1:1. This
+ * walks the text far enough to name the character that broke it. It only runs
+ * after JSON.parse has already failed, so a slightly different position is the
+ * worst it can do.
+ */
+class Locator {
+  private i = 0
+
+  private readonly text: string
+
+  constructor(text: string) {
+    this.text = text
+  }
+
+  locate(): number | null {
+    try {
+      this.value()
+      this.ws()
+      if (this.i < this.text.length) throw this.i
+      return null
+    } catch (error) {
+      return typeof error === 'number' ? error : null
+    }
+  }
+
+  private ws() {
+    while (this.i < this.text.length && ' \t\n\r'.includes(this.text[this.i])) this.i += 1
+  }
+
+  private value(): void {
+    this.ws()
+    const ch = this.text[this.i]
+    if (ch === '{') return this.object()
+    if (ch === '[') return this.array()
+    if (ch === '"') return this.string()
+    if (ch === '-' || (ch >= '0' && ch <= '9')) return this.number()
+    for (const literal of ['true', 'false', 'null']) {
+      if (this.text.startsWith(literal, this.i)) {
+        this.i += literal.length
+        return
+      }
+    }
+    throw this.i
+  }
+
+  private object(): void {
+    this.i += 1
+    this.ws()
+    if (this.text[this.i] === '}') {
+      this.i += 1
+      return
+    }
+    for (;;) {
+      this.ws()
+      if (this.text[this.i] !== '"') throw this.i
+      this.string()
+      this.ws()
+      if (this.text[this.i] !== ':') throw this.i
+      this.i += 1
+      this.value()
+      this.ws()
+      const ch = this.text[this.i]
+      if (ch === ',') {
+        this.i += 1
+        continue
+      }
+      if (ch === '}') {
+        this.i += 1
+        return
+      }
+      throw this.i
+    }
+  }
+
+  private array(): void {
+    this.i += 1
+    this.ws()
+    if (this.text[this.i] === ']') {
+      this.i += 1
+      return
+    }
+    for (;;) {
+      this.value()
+      this.ws()
+      const ch = this.text[this.i]
+      if (ch === ',') {
+        this.i += 1
+        continue
+      }
+      if (ch === ']') {
+        this.i += 1
+        return
+      }
+      throw this.i
+    }
+  }
+
+  private string(): void {
+    this.i += 1
+    for (;;) {
+      if (this.i >= this.text.length) throw this.i
+      const ch = this.text[this.i]
+      if (ch === '"') {
+        this.i += 1
+        return
+      }
+      if (ch === '\\') {
+        this.i += 1
+        const escape = this.text[this.i]
+        if (escape === 'u') {
+          const hex = this.text.slice(this.i + 1, this.i + 5)
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw this.i
+          this.i += 5
+          continue
+        }
+        if (escape === undefined || !'"\\/bfnrt'.includes(escape)) throw this.i
+        this.i += 1
+        continue
+      }
+      if (ch < ' ') throw this.i
+      this.i += 1
+    }
+  }
+
+  private number(): void {
+    const match = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(this.text.slice(this.i))
+    if (!match || match[0].length === 0) throw this.i
+    this.i += match[0].length
+  }
+}
+
 export function check(text: string): CheckResult {
   if (!text.trim()) return { ok: false, issue: { message: 'Empty input', line: 1, column: 1, position: 0 } }
   try {
@@ -32,6 +168,11 @@ export function check(text: string): CheckResult {
     if (position !== null) {
       const { line, column } = lineColumn(text, position)
       return { ok: false, issue: { message: raw.replace(/^JSON\.parse: /, ''), line, column, position } }
+    }
+    const located = new Locator(text).locate()
+    if (located !== null) {
+      const { line, column } = lineColumn(text, located)
+      return { ok: false, issue: { message: raw.replace(/^JSON\.parse: /, ''), line, column, position: located } }
     }
     return { ok: false, issue: { message: raw.replace(/^JSON\.parse: /, ''), line: 1, column: 1, position: 0 } }
   }
